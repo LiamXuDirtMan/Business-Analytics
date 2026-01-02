@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🍓 Producer Sales Analytics</title>
+
+  <!-- Cute-ish font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <!-- SheetJS (XLSX parser) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg1:#fff7fb;
+      --bg2:#f3fbff;
+      --card:#ffffffcc;
+      --ink:#1f2937;
+      --muted:#6b7280;
+      --accent:#7c3aed;
+      --accent2:#06b6d4;
+      --good:#16a34a;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --border:#e5e7eb;
+      --shadow: 0 12px 35px rgba(31,41,55,.10);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:"Nunito", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--ink);
+      background:
+        radial-gradient(1200px 600px at 15% 10%, var(--bg2), transparent 60%),
+        radial-gradient(900px 500px at 90% 0%, #fff1f8, transparent 60%),
+        linear-gradient(180deg, var(--bg1), #ffffff);
+      min-height:100vh;
+    }
+    header{
+      padding:28px 16px 12px;
+      max-width:1120px;
+      margin:0 auto;
+      display:flex;
+      gap:14px;
+      align-items:flex-start;
+      justify-content:space-between;
+      flex-wrap:wrap;
+    }
+    .title{
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    .logo{
+      width:44px;height:44px;
+      border-radius:14px;
+      background:linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow:0 10px 20px rgba(124,58,237,.25);
+      display:grid;place-items:center;
+      color:white;
+      font-size:22px;
+      user-select:none;
+    }
+    h1{
+      font-size:22px;
+      margin:0;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+    .sub{
+      margin:2px 0 0;
+      color:var(--muted);
+      font-size:13px;
+    }
+    .controls{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-top:6px;
+    }
+    .pill{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:10px 12px;
+      box-shadow:var(--shadow);
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    input[type="file"]{
+      font-family:inherit;
+      max-width:260px;
+    }
+    select{
+      font-family:inherit;
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px 12px;
+      background:white;
+      min-width:190px;
+      outline:none;
+    }
+    .btn{
+      border:none;
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:800;
+      cursor:pointer;
+      background:linear-gradient(135deg, var(--accent), var(--accent2));
+      color:white;
+      box-shadow:0 10px 22px rgba(6,182,212,.18);
+    }
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    main{
+      max-width:1120px;
+      margin:0 auto;
+      padding:12px 16px 40px;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(12, 1fr);
+      gap:14px;
+    }
+    .card{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:16px;
+      backdrop-filter: blur(6px);
+    }
+    .card h2{
+      margin:0 0 10px;
+      font-size:14px;
+      color:var(--muted);
+      font-weight:900;
+      letter-spacing:.2px;
+      text-transform:uppercase;
+    }
+    .kpi{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .kpi .value{
+      font-size:22px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+    .kpi .note{
+      color:var(--muted);
+      font-size:12px;
+      font-weight:700;
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:12px;
+      font-weight:900;
+      border:1px solid var(--border);
+      background:white;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .badge.warn{color:#92400e;border-color:#fcd34d;background:#fffbeb}
+    .badge.good{color:#065f46;border-color:#6ee7b7;background:#ecfdf5}
+    .badge.bad{color:#7f1d1d;border-color:#fecaca;background:#fef2f2}
+    .span-3{grid-column:span 3}
+    .span-4{grid-column:span 4}
+    .span-6{grid-column:span 6}
+    .span-8{grid-column:span 8}
+    .span-12{grid-column:span 12}
+
+    .row{
+      display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+    }
+    .muted{color:var(--muted)}
+    .small{font-size:12px}
+    .tablewrap{overflow:auto;border-radius:14px;border:1px solid var(--border);background:white}
+    table{border-collapse:collapse;width:100%;min-width:820px}
+    th,td{padding:10px 12px;border-bottom:1px solid #f1f5f9;text-align:left;font-size:13px}
+    th{position:sticky;top:0;background:#f8fafc;color:#334155;font-weight:900}
+    td.num{text-align:right;font-variant-numeric: tabular-nums;}
+    tfoot td{font-weight:900;background:#f8fafc}
+    .hint{
+      margin-top:10px;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.5;
+    }
+    .footer{
+      margin-top:12px;
+      color:var(--muted);
+      font-size:12px;
+      text-align:center;
+    }
+    @media (max-width: 980px){
+      .span-3{grid-column:span 6}
+      .span-4{grid-column:span 6}
+      .span-6{grid-column:span 12}
+      .span-8{grid-column:span 12}
+      .span-12{grid-column:span 12}
+      table{min-width:740px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div class="logo">📊</div>
+      <div>
+        <h1>Producer Sales Analytics</h1>
+        <div class="sub">Upload your sheet → pick a producer → get totals + an income trend chart.</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="pill">
+        <span class="badge">📄 .xlsx</span>
+        <input id="file" type="file" accept=".xlsx,.xls" />
+      </div>
+      <div class="pill">
+        <span class="badge">🧑‍🍳 Producer</span>
+        <select id="producerSelect" disabled>
+          <option value="__ALL__">All Producers</option>
+        </select>
+      </div>
+      <button id="demoBtn" class="btn" type="button" title="Loads a small demo dataset (no file needed)">Try demo ✨</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card span-12">
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <span class="badge good" id="statusBadge">✅ Ready</span>
+            <span class="badge" id="rowsBadge">Rows: 0</span>
+            <span class="badge" id="overallIncomeBadge">Overall income: ₱0.00</span>
+          </div>
+          <div class="row">
+            <span class="badge warn" id="missingBadge" style="display:none">⚠️ Missing data: 0</span>
+          </div>
+        </div>
+        <div class="hint">
+          <b>Rules:</b> “Specifications” is ignored. Cells that are blank or “?” are treated as missing. We’ll still total anything that’s usable, and show a missing-data indicator.
+        </div>
+      </section>
+
+      <section class="card span-3">
+        <h2>Units Sold</h2>
+        <div class="kpi">
+          <div>
+            <div class="value" id="unitsSold">0</div>
+            <div class="note" id="unitsNote">—</div>
+          </div>
+          <span class="badge" id="paidPending">Paid 0 • Pending 0</span>
+        </div>
+      </section>
+
+      <section class="card span-3">
+        <h2>Total Income</h2>
+        <div class="kpi">
+          <div>
+            <div class="value" id="totalIncome">₱0.00</div>
+            <div class="note">Sum of “Income”</div>
+          </div>
+          <span class="badge" id="incomeRows">Rows used: 0</span>
+        </div>
+      </section>
+
+      <section class="card span-3">
+        <h2>Total Costs</h2>
+        <div class="kpi">
+          <div>
+            <div class="value" id="totalCosts">₱0.00</div>
+            <div class="note">Cost × Quantity (when both exist)</div>
+          </div>
+          <span class="badge" id="costRows">Rows used: 0</span>
+        </div>
+      </section>
+
+      <section class="card span-3">
+        <h2>Net Profit</h2>
+        <div class="kpi">
+          <div>
+            <div class="value" id="netProfit">₱0.00</div>
+            <div class="note">Income − Costs</div>
+          </div>
+          <span class="badge" id="profitBadge">—</span>
+        </div>
+      </section>
+
+      <section class="card span-6">
+        <h2>Commissions Generated</h2>
+        <div class="kpi">
+          <div>
+            <div class="value" id="commissions">₱0.00</div>
+            <div class="note">Sum of “Comissions”</div>
+          </div>
+          <span class="badge" id="commissionRows">Rows used: 0</span>
+        </div>
+        <div class="hint">If your sheet uses a different spelling (e.g., “Commission”), just rename the column to match <b>Comissions</b> or tweak the header aliases in the code.</div>
+      </section>
+
+      <section class="card span-6">
+        <h2>Income Trend</h2>
+        <canvas id="trendChart" height="120"></canvas>
+        <div class="hint">Trend is based on the <b>Date</b> column and sums <b>Income</b> per day for the selected producer (or everyone if “All”).</div>
+      </section>
+
+      <section class="card span-12">
+        <h2>Producer Breakdown</h2>
+        <div class="tablewrap">
+          <table id="summaryTable">
+            <thead>
+              <tr>
+                <th>Producer</th>
+                <th class="num">Units Sold</th>
+                <th class="num">Income</th>
+                <th class="num">Costs</th>
+                <th class="num">Net Profit</th>
+                <th class="num">Commissions</th>
+                <th class="num">Paid</th>
+                <th class="num">Pending</th>
+                <th class="num">Missing Rows</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot>
+              <tr>
+                <td><b>Overall</b></td>
+                <td class="num" id="tUnits">0</td>
+                <td class="num" id="tIncome">₱0.00</td>
+                <td class="num" id="tCosts">₱0.00</td>
+                <td class="num" id="tProfit">₱0.00</td>
+                <td class="num" id="tComm">₱0.00</td>
+                <td class="num" id="tPaid">0</td>
+                <td class="num" id="tPend">0</td>
+                <td class="num" id="tMiss">0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="hint">
+          <b>Expected columns:</b> Date, Producer, Product, Specifications, Cost, Selling Price, Quantity, Buyer, Income, Comissions, Status.
+          (Case-insensitive. Extra columns are ignored.)
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">Made for your “Order Manager” style sheet. If your structure changes, tell me the new headers and I’ll adapt it. 🍰</div>
+  </main>
+
+<script>
+  // ---------- Helpers ----------
+  const money = (n) => {
+    if (!isFinite(n)) n = 0;
+    return "₱" + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  };
+
+  const normalizeHeader = (h) => (h ?? "").toString().trim().toLowerCase();
+
+  // Map common typos/variants -> canonical header keys
+  const HEADER_ALIASES = {
+    "date": "date",
+    "producer": "producer",
+    "product": "product",
+    "specifications": "specifications",
+    "specs": "specifications",
+    "cost": "cost",
+    "selling price": "selling_price",
+    "sellingprice": "selling_price",
+    "quantity": "quantity",
+    "qty": "quantity",
+    "buyer": "buyer",
+    "income": "income",
+    "comissions": "commissions",
+    "commissions": "commissions",
+    "commission": "commissions",
+    "status": "status",
+    "payment status": "status"
+  };
+
+  function isMissing(v){
+    if (v === null || v === undefined) return true;
+    const s = (""+v).trim();
+    return s === "" || s === "?";
+  }
+
+  function toNumber(v){
+    if (isMissing(v)) return null;
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    // remove commas, peso signs, spaces
+    const cleaned = (""+v).replace(/[₱,\s]/g,"").trim();
+    const n = Number(cleaned);
+    return isFinite(n) ? n : null;
+  }
+
+  function toDateKey(v){
+    if (isMissing(v)) return null;
+    // SheetJS may give Date object, Excel serial, or string.
+    if (v instanceof Date && !isNaN(v)) {
+      return v.toISOString().slice(0,10);
+    }
+    if (typeof v === "number") {
+      const d = XLSX.SSF.parse_date_code(v);
+      if (d && d.y) {
+        const mm = String(d.m).padStart(2,"0");
+        const dd = String(d.d).padStart(2,"0");
+        return `${d.y}-${mm}-${dd}`;
+      }
+    }
+    const s = (""+v).trim();
+    // try Date.parse
+    const dt = new Date(s);
+    if (!isNaN(dt)) return dt.toISOString().slice(0,10);
+    return s; // fallback: group by raw string
+  }
+
+  // ---------- State ----------
+  let rawRows = [];
+  let producerStats = new Map();
+  let chart = null;
+
+  // ---------- DOM ----------
+  const elFile = document.getElementById("file");
+  const elSelect = document.getElementById("producerSelect");
+  const elDemo = document.getElementById("demoBtn");
+
+  const statusBadge = document.getElementById("statusBadge");
+  const rowsBadge = document.getElementById("rowsBadge");
+  const overallIncomeBadge = document.getElementById("overallIncomeBadge");
+  const missingBadge = document.getElementById("missingBadge");
+
+  const unitsSold = document.getElementById("unitsSold");
+  const unitsNote = document.getElementById("unitsNote");
+  const paidPending = document.getElementById("paidPending");
+
+  const totalIncome = document.getElementById("totalIncome");
+  const totalCosts = document.getElementById("totalCosts");
+  const netProfit = document.getElementById("netProfit");
+  const profitBadge = document.getElementById("profitBadge");
+
+  const commissions = document.getElementById("commissions");
+
+  const incomeRows = document.getElementById("incomeRows");
+  const costRows = document.getElementById("costRows");
+  const commissionRows = document.getElementById("commissionRows");
+
+  const tbody = document.querySelector("#summaryTable tbody");
+
+  const tUnits = document.getElementById("tUnits");
+  const tIncome = document.getElementById("tIncome");
+  const tCosts = document.getElementById("tCosts");
+  const tProfit = document.getElementById("tProfit");
+  const tComm = document.getElementById("tComm");
+  const tPaid = document.getElementById("tPaid");
+  const tPend = document.getElementById("tPend");
+  const tMiss = document.getElementById("tMiss");
+
+  // ---------- Core analytics ----------
+  function canonicalizeRow(obj){
+    const out = {};
+    for (const [k,v] of Object.entries(obj)){
+      const nk = normalizeHeader(k);
+      const canon = HEADER_ALIASES[nk];
+      if (!canon) continue;
+      out[canon] = v;
+    }
+    return out;
+  }
+
+  function buildStats(rows){
+    const stats = new Map();
+    let overallMissing = 0;
+
+    for (const rowRaw of rows){
+      const row = canonicalizeRow(rowRaw);
+
+      const producer = isMissing(row.producer) ? null : (""+row.producer).trim();
+      if (!producer){
+        // If producer missing, we can’t group it; count as missing and skip row.
+        overallMissing++;
+        continue;
+      }
+
+      if (!stats.has(producer)){
+        stats.set(producer, {
+          producer,
+          units: 0,
+          income: 0,
+          costs: 0,
+          profit: 0,
+          commissions: 0,
+          paid: 0,
+          pending: 0,
+          missingRows: 0,
+          usedIncomeRows: 0,
+          usedCostRows: 0,
+          usedCommissionRows: 0,
+          trend: new Map(), // dateKey -> income sum
+        });
+      }
+      const s = stats.get(producer);
+
+      // Detect missingness for this row across key fields
+      let rowHasMissing = false;
+      const qty = toNumber(row.quantity);
+      const income = toNumber(row.income);
+      const cost = toNumber(row.cost);
+      const comm = toNumber(row.commissions);
+
+      // Units
+      if (qty !== null) s.units += qty; else rowHasMissing = true;
+
+      // Income
+      if (income !== null) { s.income += income; s.usedIncomeRows++; }
+      else rowHasMissing = true;
+
+      // Costs: cost per unit × quantity (only if both exist)
+      if (cost !== null && qty !== null) { s.costs += cost * qty; s.usedCostRows++; }
+      else rowHasMissing = true;
+
+      // Commissions
+      if (comm !== null) { s.commissions += comm; s.usedCommissionRows++; }
+      else rowHasMissing = true;
+
+      // Status (Paid / Pending)
+      if (!isMissing(row.status)){
+        const st = (""+row.status).trim().toLowerCase();
+        if (st.includes("paid")) s.paid++;
+        else if (st.includes("pend")) s.pending++;
+        else {
+          // unknown status still counts as "missing-ish"
+          rowHasMissing = true;
+        }
+      } else {
+        rowHasMissing = true;
+      }
+
+      // Trend: sum income per date
+      const dateKey = toDateKey(row.date);
+      if (dateKey && income !== null){
+        s.trend.set(dateKey, (s.trend.get(dateKey) || 0) + income);
+      } else if (!dateKey) {
+        rowHasMissing = true;
+      }
+
+      if (rowHasMissing){
+        s.missingRows++;
+        overallMissing++;
+      }
+    }
+
+    // compute profits
+    for (const s of stats.values()){
+      s.profit = s.income - s.costs;
+    }
+
+    return { stats, overallMissing };
+  }
+
+  function computeOverall(stats){
+    const o = {
+      units:0, income:0, costs:0, profit:0, commissions:0, paid:0, pending:0, missingRows:0,
+      usedIncomeRows:0, usedCostRows:0, usedCommissionRows:0,
+      trend: new Map()
+    };
+    for (const s of stats.values()){
+      o.units += s.units;
+      o.income += s.income;
+      o.costs += s.costs;
+      o.profit += s.profit;
+      o.commissions += s.commissions;
+      o.paid += s.paid;
+      o.pending += s.pending;
+      o.missingRows += s.missingRows;
+      o.usedIncomeRows += s.usedIncomeRows;
+      o.usedCostRows += s.usedCostRows;
+      o.usedCommissionRows += s.usedCommissionRows;
+      // merge trend
+      for (const [d,val] of s.trend.entries()){
+        o.trend.set(d, (o.trend.get(d) || 0) + val);
+      }
+    }
+    return o;
+  }
+
+  function updateProducerSelect(stats){
+    const producers = Array.from(stats.keys()).sort((a,b)=>a.localeCompare(b));
+    elSelect.innerHTML = "";
+    const optAll = document.createElement("option");
+    optAll.value="__ALL__";
+    optAll.textContent="All Producers";
+    elSelect.appendChild(optAll);
+    for (const p of producers){
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      elSelect.appendChild(opt);
+    }
+    elSelect.disabled = producers.length === 0;
+    elSelect.value = "__ALL__";
+  }
+
+  function renderSummaryTable(stats){
+    tbody.innerHTML = "";
+    const items = Array.from(stats.values()).sort((a,b)=>b.income - a.income);
+
+    for (const s of items){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><b>${escapeHtml(s.producer)}</b></td>
+        <td class="num">${fmtInt(s.units)}</td>
+        <td class="num">${money(s.income)}</td>
+        <td class="num">${money(s.costs)}</td>
+        <td class="num">${money(s.profit)}</td>
+        <td class="num">${money(s.commissions)}</td>
+        <td class="num">${fmtInt(s.paid)}</td>
+        <td class="num">${fmtInt(s.pending)}</td>
+        <td class="num">${fmtInt(s.missingRows)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function fmtInt(n){
+    n = isFinite(n) ? n : 0;
+    return Math.round(n).toLocaleString();
+  }
+
+  function escapeHtml(s){
+    return (""+s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function setKpis(selKey, stats){
+    const overall = computeOverall(stats);
+
+    // badges top
+    rowsBadge.textContent = `Rows: ${rawRows.length.toLocaleString()}`;
+    overallIncomeBadge.textContent = `Overall income: ${money(overall.income)}`;
+
+    // missing badge
+    const missing = overall.missingRows;
+    if (missing > 0){
+      missingBadge.style.display = "";
+      missingBadge.textContent = `⚠️ Missing data: ${missing.toLocaleString()} row(s)`;
+    } else {
+      missingBadge.style.display = "none";
+    }
+
+    // choose view
+    let view = null;
+    if (selKey === "__ALL__") view = overall;
+    else view = stats.get(selKey) || {units:0,income:0,costs:0,profit:0,commissions:0,paid:0,pending:0,missingRows:0,usedIncomeRows:0,usedCostRows:0,usedCommissionRows:0,trend:new Map()};
+
+    // KPI blocks
+    unitsSold.textContent = fmtInt(view.units);
+    unitsNote.textContent = selKey === "__ALL__" ? "Across all producers" : "For selected producer";
+    paidPending.textContent = `Paid ${fmtInt(view.paid)} • Pending ${fmtInt(view.pending)}`;
+
+    totalIncome.textContent = money(view.income);
+    totalCosts.textContent = money(view.costs);
+    netProfit.textContent = money(view.profit);
+    commissions.textContent = money(view.commissions);
+
+    incomeRows.textContent = `Rows used: ${fmtInt(view.usedIncomeRows)}`;
+    costRows.textContent = `Rows used: ${fmtInt(view.usedCostRows)}`;
+    commissionRows.textContent = `Rows used: ${fmtInt(view.usedCommissionRows)}`;
+
+    // profit badge color
+    profitBadge.className = "badge";
+    if (view.profit > 0) { profitBadge.classList.add("good"); profitBadge.textContent = "📈 Profitable"; }
+    else if (view.profit < 0) { profitBadge.classList.add("bad"); profitBadge.textContent = "📉 Negative"; }
+    else { profitBadge.textContent = "—"; }
+
+    // footer totals
+    tUnits.textContent = fmtInt(overall.units);
+    tIncome.textContent = money(overall.income);
+    tCosts.textContent = money(overall.costs);
+    tProfit.textContent = money(overall.profit);
+    tComm.textContent = money(overall.commissions);
+    tPaid.textContent = fmtInt(overall.paid);
+    tPend.textContent = fmtInt(overall.pending);
+    tMiss.textContent = fmtInt(overall.missingRows);
+
+    // chart
+    renderChart(view.trend);
+  }
+
+  function renderChart(trendMap){
+    const entries = Array.from(trendMap.entries()).sort((a,b)=>a[0].localeCompare(b[0]));
+    const labels = entries.map(e=>e[0]);
+    const data = entries.map(e=>e[1]);
+
+    const ctx = document.getElementById("trendChart");
+    if (chart) chart.destroy();
+
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Income',
+          data,
+          tension: 0.25,
+          pointRadius: 3,
+          borderWidth: 3,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${money(ctx.parsed.y)}`
+            }
+          }
+        },
+        scales: {
+          y: {
+            ticks: { callback: (v)=> money(v).replace("₱","") }
+          }
+        }
+      }
+    });
+  }
+
+  function setStatus(ok, msg){
+    statusBadge.className = "badge " + (ok ? "good" : "warn");
+    statusBadge.textContent = (ok ? "✅ " : "⚠️ ") + msg;
+  }
+
+  // ---------- File loading ----------
+  async function handleFile(file){
+    if (!file) return;
+    setStatus(true, "Loading…");
+    try{
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, {type:"array"});
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      // Convert to JSON (objects keyed by header row)
+      const rows = XLSX.utils.sheet_to_json(ws, {defval: null, raw: true});
+      rawRows = rows;
+
+      const { stats, overallMissing } = buildStats(rows);
+      producerStats = stats;
+
+      updateProducerSelect(stats);
+      renderSummaryTable(stats);
+      setKpis(elSelect.value, stats);
+
+      // status line
+      const producers = stats.size;
+      setStatus(true, `Loaded “${file.name}” • Producers: ${producers}`);
+    } catch (e){
+      console.error(e);
+      setStatus(false, "Could not read file. Make sure it’s an .xlsx with headers on row 1.");
+    }
+  }
+
+  elFile.addEventListener("change", (e)=> handleFile(e.target.files?.[0]));
+
+  elSelect.addEventListener("change", ()=>{
+    setKpis(elSelect.value, producerStats);
+  });
+
+  // ---------- Demo ----------
+  const demoRows = [
+    {Date:"2025-01-02", Producer:"Yami", Product:"Clay", Specifications:"", Cost:12, "Selling Price":49, Quantity:4, Buyer:"Stall Selling", Income:196, Comissions:20, Status:"Paid"},
+    {Date:"2025-01-02", Producer:"Kim", Product:"Bracelet", Specifications:"", Cost:12, "Selling Price":49, Quantity:4, Buyer:"Stall Selling", Income:196, Comissions:20, Status:"Paid"},
+    {Date:"2025-01-02", Producer:"Chopsuey", Product:"Crochet", Specifications:"", Cost:12, "Selling Price":49, Quantity:4, Buyer:"Stall Selling", Income:196, Comissions:20, Status:"Paid"},
+    {Date:"2025-01-03", Producer:"Yami", Product:"Clay", Specifications:"", Cost:12, "Selling Price":49, Quantity:8, Buyer:"Stall Selling", Income:392, Comissions:40, Status:"Paid"},
+    {Date:"2025-01-03", Producer:"Kim", Product:"Bracelet", Specifications:"", Cost:12, "Selling Price":49, Quantity:8, Buyer:"Stall Selling", Income:392, Comissions:40, Status:"Paid"},
+    {Date:"2025-01-03", Producer:"Chopsuey", Product:"Crochet", Specifications:"", Cost:12, "Selling Price":49, Quantity:8, Buyer:"Stall Selling", Income:392, Comissions:40, Status:"Pending"},
+    {Date:"2025-01-04", Producer:"Kim", Product:"Bracelet", Specifications:"", Cost:"?", "Selling Price":49, Quantity:12, Buyer:"Stall Selling", Income:392, Comissions:40, Status:"Paid"},
+  ];
+
+  elDemo.addEventListener("click", ()=>{
+    rawRows = demoRows;
+    const { stats } = buildStats(demoRows);
+    producerStats = stats;
+    updateProducerSelect(stats);
+    renderSummaryTable(stats);
+    setKpis("__ALL__", stats);
+    setStatus(true, "Demo loaded • Upload your file anytime");
+  });
+
+  // initial empty chart
+  renderChart(new Map());
+</script>
+</body>
+</html>
